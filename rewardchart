@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Galaxy Reward Chart</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { box-sizing: border-box; margin: 0; }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.2; }
+      50% { opacity: 1; }
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    @keyframes confetti-fall {
+      0%   { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+    @keyframes pop {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.25); }
+      100% { transform: scale(1); }
+    }
+
+    .star-bg {
+      position: absolute;
+      width: 2px; height: 2px;
+      background: white;
+      border-radius: 50%;
+      animation: twinkle 3s infinite;
+    }
+    .planet { animation: float 6s ease-in-out infinite; }
+    .student-row { transition: transform 0.2s ease; }
+    .student-row:hover { transform: scale(1.015); }
+
+    .star-pop { animation: pop 0.25s ease; }
+
+    .confetti {
+      position: fixed;
+      width: 10px; height: 10px;
+      z-index: 1000;
+      pointer-events: none;
+    }
+
+    button:active { transform: scale(0.93); }
+    button { transition: transform 0.1s ease, opacity 0.1s ease; }
+
+    /* Thin scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(147,51,234,0.4); border-radius: 3px; }
+  </style>
+</head>
+<body class="h-full" style="background: linear-gradient(to bottom, #0f0b2e, #1a0b3f); min-height: 100vh;">
+
+<div id="star-layer" style="position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;"></div>
+
+<div class="relative" style="z-index:1; padding: 48px 24px;">
+  <div class="max-w-5xl mx-auto">
+
+    <!-- Header -->
+    <div class="text-center mb-10">
+      <div class="text-6xl mb-3 planet">🌌🪐✨</div>
+      <h1 class="text-4xl md:text-5xl font-bold mb-1" style="color:#fff; text-shadow: 0 0 20px rgba(147,51,234,0.6);">
+        Reward Chart 4 UPM
+      </h1>
+      <p class="text-lg" style="color:rgba(255,255,255,0.7);">Reach for the stars! 🌟</p>
+    </div>
+
+    <!-- Student List -->
+    <div id="student-list" class="grid gap-2 mb-8"></div>
+
+    <!-- Winner Button -->
+    <div class="text-center">
+      <button onclick="showWinner()"
+        class="px-10 py-5 rounded-2xl font-bold text-xl text-white"
+        style="background: linear-gradient(135deg,#9333ea,#ec4899); box-shadow: 0 8px 32px rgba(147,51,234,0.4);">
+        🏆 Who is the Winner? 🏆
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Winner Modal -->
+<div id="winner-modal" class="hidden fixed inset-0 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.85);z-index:999;">
+  <div class="relative max-w-xl w-full p-8 rounded-3xl" style="background:#1a1447;border:3px solid rgba(147,51,234,0.5);">
+    <button onclick="closeModal()"
+      class="absolute top-4 right-4 w-10 h-10 rounded-full font-bold text-white"
+      style="background:#ec4899;">✕</button>
+    <div id="winner-content"></div>
+  </div>
+</div>
+
+<script>
+  // ─── Data ───────────────────────────────────────────────────────────────────
+  const STORAGE_KEY = 'rewardChart_stars_v1';
+
+  const students = [
+    { id:'1',  name:'ABDUL RASHID BIN JUNAIDI' },
+    { id:'2',  name:'AHMAD ZAYYAD ZHAFRAN BIN AZRUL' },
+    { id:'3',  name:'AQIL EHSAM BIN RAMLI' },
+    { id:'4',  name:'ARDILLA NATASYA BINTI MOHD FARIZAL' },
+    { id:'5',  name:'CARLISSA BIN MARTIUS' },
+    { id:'6',  name:'CHANG ELLIS FIEN' },
+    { id:'7',  name:'DIONISIUS' },
+    { id:'8',  name:'MOHAMAD AFZAR HAZIQ BIN SHAH RIZAL' },
+    { id:'9',  name:'MOHAMAD AMIR HAMZAH BIN MOHD FAISAL' },
+    { id:'10', name:'MOHAMAD FAIQ ZAFRAN BIN MOHAMAD FARHAN' },
+    { id:'11', name:'MOHAMAD HARRIZ BIN MOHAMAD HAFIZ' },
+    { id:'12', name:'MOHAMAD TAUFEEQ BIN ABDUL RAHIM' },
+    { id:'13', name:'MUHAMMAD ADI PUTRA BIN MOHAMAD KHAIRULNIZAM' },
+    { id:'14', name:'MUHAMMAD AIDIL FITRI BIN NASIR' },
+    { id:'15', name:'MUHAMMAD AMIR ASHRAFF BIN INDRA' },
+    { id:'16', name:'MUHAMMAD DAIM AZFAR BIN IBRAHIM' },
+    { id:'17', name:'MUHAMMAD FARIZ ADRIYAN BIN SAIFUL BOKHAIRI' },
+    { id:'18', name:'MUHAMMAD FARIZ HAKIMI BIN ABDULLAH' },
+    { id:'19', name:'MUHAMMAD FIRDAUS BIN MAT KARIYEU' },
+    { id:'20', name:'MUHAMMAD HILMI FAUZAN BIN MOHD SUHAIMI' },
+    { id:'21', name:'MUHAMMAD ISYRAQ BIN IBRAHIM' },
+    { id:'22', name:'MUHAMMAD JALIL DZULKARNAIN' },
+    { id:'23', name:'MUHAMMAD JALIL HARRAZ BIN MUHAMAD MUSTAKIM' },
+    { id:'24', name:'MUHAMMAD SYAHMI ADHA BIN ABDUL KARIM' },
+    { id:'25', name:'NUR AISHAH MARDHIYAH BINTI MOHD NOOR' },
+    { id:'26', name:'NUR ALISHA ADAWIYAH BINTI MOHD RAFI' },
+    { id:'27', name:'NUR AURRAQASEH BINTI ABDULLAH' },
+    { id:'28', name:'NUR SYAIDATUL NAFISYAH BINTI MURSIDI' },
+    { id:'29', name:'NURUL JANNAH BINTI SOFIAN' },
+    { id:'30', name:'NURUL SAHIRAH BINTI MOHD SHAWAL' },
+    { id:'31', name:'NURZAHIRAH AQILA BINTI NORAZAM' },
+    { id:'32', name:'RIZAL BIN JONNY' },
+    { id:'33', name:'WONG YULING' },
+    { id:'34', name:'ZAREEF ADAM BIN MUHAMMAD HARITH' },
+    { id:'35', name:'MOHAMAD DANISH NORDIN BIN NOR HISYAMMUDIN' }
+  ];
+
+  // ─── localStorage helpers ───────────────────────────────────────────────────
+  function loadStars() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+    } catch { return {}; }
+  }
+
+  function saveStars(data) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  // In-memory store (synced to localStorage)
+  let stars = loadStars();
+
+  function getStars(id) { return stars[id] || 0; }
+
+  function setStars(id, val) {
+    stars[id] = val;
+    saveStars(stars);
+  }
+
+  // ─── Audio ──────────────────────────────────────────────────────────────────
+  let audioCtx;
+  function getAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  function beep(freq1, freq2, type = 'sine') {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq1, ctx.currentTime);
+    osc.frequency.setValueAtTime(freq2, ctx.currentTime + 0.1);
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.2);
+  }
+
+  // ─── Targeted DOM update (NO full re-render) ────────────────────────────────
+  function updateStudentUI(id) {
+    const count = getStars(id);
+    const numEl = document.getElementById(`count-${id}`);
+    if (numEl) {
+      numEl.textContent = count;
+      // Pop animation
+      numEl.classList.remove('star-pop');
+      void numEl.offsetWidth; // force reflow
+      numEl.classList.add('star-pop');
+    }
+  }
+
+  // ─── Actions ────────────────────────────────────────────────────────────────
+  function addStar(id) {
+    setStars(id, getStars(id) + 1);
+    updateStudentUI(id);
+    beep(523, 659, 'sine');
+  }
+
+  function removeStar(id) {
+    const current = getStars(id);
+    if (current <= 0) return;
+    setStars(id, current - 1);
+    updateStudentUI(id);
+    beep(400, 300, 'triangle');
+  }
+
+  // ─── Winner Modal ────────────────────────────────────────────────────────────
+  function showWinner() {
+    let maxStars = 0;
+    let winners = [];
+
+    students.forEach(s => {
+      const n = getStars(s.id);
+      if (n > maxStars) { maxStars = n; winners = [s]; }
+      else if (n === maxStars && n > 0) winners.push(s);
+    });
+
+    const modal = document.getElementById('winner-modal');
+    const content = document.getElementById('winner-content');
+
+    if (winners.length === 0) {
+      content.innerHTML = `
+        <div class="text-center">
+          <div class="text-6xl mb-4">🌟</div>
+          <p class="text-2xl font-bold mb-2 text-white">No stars yet!</p>
+          <p class="text-white opacity-70">Start rewarding your students! 🚀</p>
+        </div>`;
+    } else {
+      createConfetti();
+      let html = `<div class="text-center"><div class="text-5xl mb-4 planet">🌟🏆🌟</div>
+        <h2 class="text-2xl font-bold mb-5 text-white">${winners.length === 1 ? 'Champion!' : 'Champions!'}</h2>`;
+      winners.forEach(w => {
+        html += `<div class="mb-3 p-4 rounded-xl" style="background:rgba(147,51,234,0.2);border:1px solid rgba(147,51,234,0.4);">
+          <p class="text-lg font-bold text-white">${w.name}</p>
+          <p class="text-4xl font-bold mt-1" style="color:#fbbf24;">${maxStars} ⭐</p>
+        </div>`;
+      });
+      html += `<p class="text-base mt-5 text-white opacity-80">Keep up the amazing work! 🚀</p></div>`;
+      content.innerHTML = html;
+    }
+
+    modal.classList.remove('hidden');
+  }
+
+  function closeModal() {
+    document.getElementById('winner-modal').classList.add('hidden');
+  }
+
+  // ─── Confetti ────────────────────────────────────────────────────────────────
+  function createConfetti() {
+    const colors = ['#9333ea','#ec4899','#fbbf24','#34d399','#60a5fa','#f472b6'];
+    for (let i = 0; i < 80; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti';
+      el.style.left = Math.random() * 100 + '%';
+      el.style.top = '-10px';
+      el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+      const dur = (Math.random() * 2 + 2).toFixed(2);
+      const delay = (Math.random() * 0.5).toFixed(2);
+      el.style.animation = `confetti-fall ${dur}s linear ${delay}s`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), (parseFloat(dur) + parseFloat(delay) + 0.5) * 1000);
+    }
+  }
+
+  // ─── Star Background (static, generated once) ────────────────────────────────
+  function buildStarBackground() {
+    const layer = document.getElementById('star-layer');
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 80; i++) {
+      const d = document.createElement('div');
+      d.className = 'star-bg';
+      d.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${(Math.random()*3).toFixed(2)}s`;
+      frag.appendChild(d);
+    }
+    layer.appendChild(frag);
+  }
+
+  // ─── Initial render (students list, built once) ──────────────────────────────
+  function buildStudentList() {
+    const list = document.getElementById('student-list');
+    const frag = document.createDocumentFragment();
+
+    students.forEach(s => {
+      const row = document.createElement('div');
+      row.className = 'student-row p-3 rounded-xl flex items-center justify-between gap-3';
+      row.style.cssText = 'background:#1a1447;border:2px solid rgba(147,51,234,0.3);';
+      row.setAttribute('data-id', s.id);
+
+      row.innerHTML = `
+        <div class="flex items-center gap-2 flex-1 min-w-0">
+          <span class="text-xl flex-shrink-0">🚀</span>
+          <span class="font-semibold truncate text-white" style="font-size:14px;">${s.id}. ${s.name}</span>
+        </div>
+        <div class="flex items-center gap-3 flex-shrink-0">
+          <div class="flex items-center gap-1">
+            <span id="count-${s.id}" class="text-2xl font-bold" style="color:#fbbf24;min-width:2ch;text-align:right;">${getStars(s.id)}</span>
+            <span class="text-xl">⭐</span>
+          </div>
+          <div class="flex gap-1">
+            <button onclick="removeStar('${s.id}')"
+              class="w-10 h-10 rounded-lg font-bold text-white text-lg"
+              style="background:#ec4899;">−</button>
+            <button onclick="addStar('${s.id}')"
+              class="w-10 h-10 rounded-lg font-bold text-white text-lg"
+              style="background:#9333ea;">+</button>
+          </div>
+        </div>
+      `;
+      frag.appendChild(row);
+    });
+
+    list.appendChild(frag);
+  }
+
+  // ─── Init ────────────────────────────────────────────────────────────────────
+  buildStarBackground();
+  buildStudentList();
+</script>
+</body>
+</html>
